@@ -41,22 +41,26 @@ func (c BaseController) ResponseJson(w http.ResponseWriter, r *http.Request, v a
 func (c BaseController) GetObjectFromBody(w http.ResponseWriter, r *http.Request, obj any, needObjectLog ...bool) bool {
 	var bodyBytes []byte
 	if r.Body != nil {
+		defer func() { _ = r.Body.Close() }()
+
 		maxBytes := c.MaxBodyBytes
 		if maxBytes <= 0 {
 			maxBytes = DefaultMaxBodyBytes
 		}
 		if r.ContentLength > maxBytes {
-			_ = r.Body.Close()
 			c.ResponseError(w, http.StatusText(http.StatusRequestEntityTooLarge), http.StatusRequestEntityTooLarge)
 
 			return false
 		}
 		r.Body = http.MaxBytesReader(w, r.Body, maxBytes)
 		var err error
-		bodyBytes, err = io.ReadAll(r.Body)
-		_ = r.Body.Close()
-		var maxBytesErr *http.MaxBytesError
-		if errors.As(err, &maxBytesErr) {
+		if contentLen := r.ContentLength; contentLen <= 0 {
+			bodyBytes, err = io.ReadAll(r.Body)
+		} else {
+			bodyBytes = make([]byte, contentLen)
+			_, err = io.ReadFull(r.Body, bodyBytes)
+		}
+		if _, ok := errors.AsType[*http.MaxBytesError](err); ok {
 			c.ResponseError(w, http.StatusText(http.StatusRequestEntityTooLarge), http.StatusRequestEntityTooLarge)
 
 			return false
