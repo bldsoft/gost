@@ -54,12 +54,7 @@ func (c BaseController) GetObjectFromBody(w http.ResponseWriter, r *http.Request
 		}
 		r.Body = http.MaxBytesReader(w, r.Body, maxBytes)
 		var err error
-		if contentLen := r.ContentLength; contentLen <= 0 {
-			bodyBytes, err = io.ReadAll(r.Body)
-		} else {
-			bodyBytes = make([]byte, contentLen)
-			_, err = io.ReadFull(r.Body, bodyBytes)
-		}
+		bodyBytes, err = io.ReadAll(r.Body)
 		if _, ok := errors.AsType[*http.MaxBytesError](err); ok {
 			c.ResponseError(w, http.StatusText(http.StatusRequestEntityTooLarge), http.StatusRequestEntityTooLarge)
 
