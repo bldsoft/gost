@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 
@@ -99,4 +100,58 @@ func TestErrGroup(t *testing.T) {
 			require.False(t, tc.expectPanic)
 		})
 	}
+}
+
+func TestSetLimit(t *testing.T) {
+	t.Parallel()
+	eg := &errgroup.Group{}
+	eg.SetLimit(1)
+	entered := make(chan struct{})
+	release := make(chan struct{})
+	eg.Go(func() error {
+		close(entered)
+		<-release
+
+		return nil
+	})
+	<-entered
+	secondStarted := make(chan struct{})
+	submitted := make(chan struct{})
+	go func() {
+		eg.Go(func() error {
+			close(secondStarted)
+
+			return nil
+		})
+		close(submitted)
+	}()
+	select {
+	case <-secondStarted:
+		t.Fatal("second call ran before the first finished")
+	case <-time.After(50 * time.Millisecond):
+	}
+	close(release)
+	select {
+	case <-secondStarted:
+	case <-time.After(time.Second):
+		t.Fatal("second call did not run after the first finished")
+	}
+	select {
+	case <-submitted:
+	case <-time.After(time.Second):
+		t.Fatal("second call was not accepted")
+	}
+	require.NoError(t, eg.Wait())
+}
+
+func TestSetLimitReleasesOnPanic(t *testing.T) {
+	t.Parallel()
+	eg := &errgroup.Group{}
+	eg.SetLimit(1)
+	eg.Go(func() error {
+		panic("boom")
+	})
+	require.Panics(t, func() {
+		_ = eg.Wait()
+	})
 }
