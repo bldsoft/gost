@@ -91,11 +91,10 @@ func TestFromQuery(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			got, err := FromQuery[TestStruct](tt.args.query)
-			if err != nil {
-				if !tt.wantErr {
-					t.Errorf("FromQuery() unexpected error")
-				}
-
+			if (err != nil) != tt.wantErr {
+				t.Fatalf("FromQuery() error = %v, want error %t", err, tt.wantErr)
+			}
+			if tt.wantErr {
 				return
 			}
 			if !reflect.DeepEqual(got, tt.want) {

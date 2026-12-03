@@ -85,13 +85,17 @@ func TestQueueScheduledTask(t *testing.T) {
 					queue.Close()
 				}()
 
+				delivered := 0
 				for i, task := range queue.SyncSeq2(context.Background()) {
+					require.Less(t, i, len(expected))
 					require.Equal(t, expected[i].id, task)
 					expectedStartIn := cmp.Or(expected[i].expectedStartIn, expected[i].startIn)
 					deviation := time.Since(now.Add(expectedStartIn))
 					deviation = max(deviation, -deviation)
 					require.Less(t, deviation, 10*time.Millisecond, "task %d", task)
+					delivered++
 				}
+				require.Equal(t, len(expected), delivered, "number of delivered tasks")
 			})
 		})
 	}
