@@ -11,25 +11,24 @@ import (
 
 func TestWrapResponseWriterDoubleRedirect(t *testing.T) {
 	r := httptest.NewRequest("GET", "http://0", nil)
-	redirects := []string{
-		"http://1",
-		"http://2",
-	}
 
 	cases := []struct {
 		name             string
 		writerWrap       func(w http.ResponseWriter) http.ResponseWriter
 		expectedLocation string
+		expectedStatus   int
 	}{
 		{
 			name:             "raw response writer",
 			writerWrap:       func(w http.ResponseWriter) http.ResponseWriter { return w },
-			expectedLocation: redirects[0],
+			expectedLocation: "/first",
+			expectedStatus:   http.StatusMovedPermanently,
 		},
 		{
 			name:             "wrapped response writer",
 			writerWrap:       func(w http.ResponseWriter) http.ResponseWriter { return WrapResponseWriter(w) },
-			expectedLocation: redirects[len(redirects)-1],
+			expectedLocation: "/second",
+			expectedStatus:   http.StatusTemporaryRedirect,
 		},
 	}
 
@@ -37,10 +36,16 @@ func TestWrapResponseWriterDoubleRedirect(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			w := httptest.NewRecorder()
 			ww := tc.writerWrap(w)
-			for _, url := range redirects {
-				http.Redirect(ww, r, url, http.StatusMovedPermanently)
+			http.Redirect(ww, r, "/first", http.StatusMovedPermanently)
+			http.Redirect(ww, r, "/second", http.StatusTemporaryRedirect)
+			if wrapped, ok := UnwrapResponseWriter(ww); ok {
+				_, err := wrapped.Flush()
+				require.NoError(t, err)
 			}
-			require.Equal(t, tc.expectedLocation, w.Result().Header["Location"][0])
+
+			response := w.Result()
+			require.Equal(t, tc.expectedLocation, response.Header.Get("Location"))
+			require.Equal(t, tc.expectedStatus, response.StatusCode)
 		})
 	}
 }
