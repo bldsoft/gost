@@ -47,6 +47,13 @@ func (q *TimedQueue[T]) Push(value T, next time.Time) {
 	q.notify()
 }
 
+var readyTimer = func() <-chan time.Time {
+	ready := make(chan time.Time)
+	close(ready)
+
+	return ready
+}()
+
 func (q *TimedQueue[T]) popAndWait(ctx context.Context) *item[T] {
 	for {
 		v := q.topWait(ctx)
@@ -54,8 +61,12 @@ func (q *TimedQueue[T]) popAndWait(ctx context.Context) *item[T] {
 			return nil
 		}
 
+		ready := readyTimer
+		if delay := time.Until(v.next); delay > 0 {
+			ready = time.After(delay)
+		}
 		select {
-		case <-time.After(time.Until(v.next)):
+		case <-ready:
 			res := func() *item[T] {
 				q.mtx.Lock()
 				defer q.mtx.Unlock()
