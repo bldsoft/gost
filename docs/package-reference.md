@@ -53,7 +53,7 @@ usage. Paths are relative to the gost module root.
 | `auth/jwt` | JWT middleware | `JwtConfig`, `JwtAuthMiddlewareFromConfig`, `JwtAuthMiddleware`, `SignToken` | |
 | `auth/acl` | IP allow and deny lists | `Config`, `MiddlewareFromConfig`, `IpRange` | |
 | `stat` | `/stat` endpoint | `NewController`, `NewService`, `NewMongoCollector`, `NewClickHouseCollector`, `NewMemcachedCollector`, `NewAerospikeCollector` | [Observability](observability.md) |
-| `alert` | Alert evaluation and notification | `NewManager`, `Processor`, `Source`, `Middleware`, `NewNotifyService`, `NotifyHandler`, `SeverityLevel`; `alert/middleware`, `alert/notify` | |
+| `alert` | Alert evaluation and notification | `NewManager`, `Processor`, `Source`, `Middleware`, `NewNotifyService`, `NotifyHandler`, `SeverityLevel`; `alert/middleware`, `alert/notify` | `notify.DispatcherConfig.HTTPClient` selects the HTTP client for webhook and Slack deliveries. Defaults to `http.DefaultClient`. |
 | `breaker` | Circuit breaker | `NewCircuitBreaker`, `Settings`, `CircuitBreaker.Execute`, `NewTwoStepCircuitBreaker`, `NewClient` (HTTP) | from sony/gobreaker |
 
 ## Utilities

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
 
 	"github.com/bldsoft/gost/alert/notify/channel"
 	"github.com/bldsoft/gost/alert/notify/channel/email"
@@ -26,6 +27,7 @@ func init() {
 }
 
 type DispatcherConfig struct {
+	HTTPClient   *http.Client
 	Email        *email.Config
 	SlackWebhook *slack.WebhookConfig
 	Webhook      *webhook.Config
@@ -45,13 +47,17 @@ func NewDispatcher(cfg DispatcherConfig) *Dispatcher {
 		}
 	}
 	if cfg.SlackWebhook != nil {
+		sender := slack.NewWebhook(*cfg.SlackWebhook)
+		sender.HTTPClient = cfg.HTTPClient
 		d.slack = channelWrapper[slack.Receiver]{
-			channel: slack.NewWebhook(*cfg.SlackWebhook),
+			channel: sender,
 		}
 	}
 	if cfg.Webhook != nil {
+		sender := webhook.NewWebhook(*cfg.Webhook)
+		sender.HTTPClient = cfg.HTTPClient
 		d.webhook = channelWrapper[webhook.Receiver]{
-			channel: webhook.NewWebhook(*cfg.Webhook),
+			channel: sender,
 		}
 	}
 

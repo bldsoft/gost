@@ -2,6 +2,7 @@ package webhook
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"fmt"
 	"io"
@@ -11,7 +12,8 @@ import (
 )
 
 type Webhook struct {
-	Cfg Config
+	Cfg        Config
+	HTTPClient *http.Client
 }
 
 func NewWebhook(cfg Config) *Webhook {
@@ -20,10 +22,6 @@ func NewWebhook(cfg Config) *Webhook {
 	return &Webhook{
 		Cfg: cfg,
 	}
-}
-
-func (w *Webhook) client() *http.Client {
-	return http.DefaultClient
 }
 
 func (w *Webhook) Send(ctx context.Context, receiver Receiver, msg channel.Message) error {
@@ -35,7 +33,7 @@ func (w *Webhook) Send(ctx context.Context, receiver Receiver, msg channel.Messa
 	}
 	req.Header.Set("Content-Type", mimeType)
 
-	resp, err := w.client().Do(req)
+	resp, err := cmp.Or(w.HTTPClient, http.DefaultClient).Do(req)
 	if err != nil {
 		return err
 	}
