@@ -97,6 +97,27 @@ func TestWorkerPool_AllTasksDoneOnClose(t *testing.T) {
 	})
 }
 
+func TestWorkerPool_CloseAndWaitWithoutTasks(t *testing.T) {
+	t.Run("unused pool", func(t *testing.T) {
+		var wp workerpool.WorkerPool
+		require.NotPanics(t, wp.CloseAndWait)
+	})
+
+	t.Run("zero workers", func(t *testing.T) {
+		var wp workerpool.WorkerPool
+		wp.SetWorkerN(0)
+		require.NotPanics(t, wp.CloseAndWait)
+	})
+
+	t.Run("before workers poll for tasks", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			var wp workerpool.WorkerPool
+			wp.SetWorkerN(1)
+			require.NotPanics(t, wp.CloseAndWait)
+		})
+	})
+}
+
 func TestWorkerPool_Group(t *testing.T) {
 	t.Run("error", func(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {

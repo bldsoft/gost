@@ -55,10 +55,10 @@ func (wp *WorkerPool) WorkerN() int64 {
 	return atomic.LoadInt64(&wp.workerN)
 }
 
-func (wp *WorkerPool) taskChan() chan func() {
+func (wp *WorkerPool) taskChan(capacity int) chan func() {
 	wp.taskCOnce.Do(func() {
 		if wp.taskC == nil {
-			wp.taskC = make(chan func(), workPoolTaskChannelSize)
+			wp.taskC = make(chan func(), capacity)
 		}
 	})
 
@@ -71,17 +71,16 @@ func (wp *WorkerPool) Group(ctx context.Context) *Group {
 
 // do not push on closed worker pool
 func (wp *WorkerPool) In() chan<- func() {
-	return wp.taskChan()
+	return wp.taskChan(workPoolTaskChannelSize)
 }
 
 func (wp *WorkerPool) startWorker() {
-
 	wp.wg.Go(func() {
 		for {
 			select {
 			case <-wp.stopWorkerC:
 				return
-			case f, ok := <-wp.taskChan():
+			case f, ok := <-wp.taskChan(workPoolTaskChannelSize):
 				if !ok {
 					return
 				}
@@ -97,7 +96,7 @@ func (wp *WorkerPool) CloseAndWait() {
 }
 
 func (wp *WorkerPool) Close() {
-	close(wp.taskC)
+	close(wp.taskChan(0))
 }
 
 func (wp *WorkerPool) Wait() {
