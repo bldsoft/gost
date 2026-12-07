@@ -15,10 +15,11 @@ type item[T any] struct {
 }
 
 type TimedQueue[T any] struct {
-	heap   *heap.Heap[item[T]]
-	mtx    sync.RWMutex
-	pushed chan struct{}
-	closed bool
+	heap    *heap.Heap[item[T]]
+	mtx     sync.RWMutex
+	pushed  chan struct{}
+	drained chan struct{}
+	closed  bool
 }
 
 func New[T any]() *TimedQueue[T] {
@@ -26,7 +27,8 @@ func New[T any]() *TimedQueue[T] {
 		heap: heap.NewHeap(func(a, b item[T]) bool {
 			return a.next.Before(b.next)
 		}),
-		pushed: make(chan struct{}, 1),
+		pushed:  make(chan struct{}, 1),
+		drained: make(chan struct{}),
 	}
 }
 
@@ -76,6 +78,9 @@ func (q *TimedQueue[T]) popAndWait(ctx context.Context) *item[T] {
 				res := q.heap.Top()
 				if !res.next.After(v.next) {
 					_ = q.heap.Pop()
+					if q.closed && q.heap.Empty() {
+						close(q.drained)
+					}
 
 					return &res
 				}
@@ -86,6 +91,8 @@ func (q *TimedQueue[T]) popAndWait(ctx context.Context) *item[T] {
 				return res
 			}
 		case <-q.pushed:
+		case <-q.drained:
+			return nil
 		case <-ctx.Done():
 			return nil
 		}
@@ -98,7 +105,11 @@ func (q *TimedQueue[T]) RemoveFirstFunc(f func(value T) bool) (found bool) {
 	found = q.heap.RemoveFirstFunc(func(item item[T]) bool {
 		return f(item.value)
 	})
-	q.notify()
+	if found && q.closed && q.heap.Empty() {
+		close(q.drained)
+	} else {
+		q.notify()
+	}
 
 	return found
 }
@@ -111,6 +122,8 @@ func (q *TimedQueue[T]) topWait(ctx context.Context) *item[T] {
 		}
 		select {
 		case <-q.pushed:
+		case <-q.drained:
+			return nil
 		case <-ctx.Done():
 			return nil
 		}
@@ -160,5 +173,9 @@ func (q *TimedQueue[T]) Close() {
 		return
 	}
 	q.closed = true
-	q.notify()
+	if q.heap != nil && q.heap.Empty() {
+		close(q.drained)
+	} else {
+		q.notify()
+	}
 }
