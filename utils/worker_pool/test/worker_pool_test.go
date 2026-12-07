@@ -97,6 +97,47 @@ func TestWorkerPool_AllTasksDoneOnClose(t *testing.T) {
 	})
 }
 
+func TestWorkerPool_CloseDrainsAfterResizeToZero(t *testing.T) {
+	var wp workerpool.WorkerPool
+	wp.SetWorkerN(1)
+	wp.SetWorkerN(0)
+	wp.Wait()
+
+	var done bool
+	wp.In() <- func() { done = true }
+	require.False(t, done)
+
+	wp.CloseAndWait()
+	require.True(t, done)
+}
+
+func TestWorkerPool_CloseDrainsAfterRetiringWorkersFinish(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		var wp workerpool.WorkerPool
+		wp.SetWorkerN(1)
+
+		started := make(chan struct{})
+		release := make(chan struct{})
+		wp.In() <- func() {
+			close(started)
+			<-release
+		}
+		<-started
+
+		var done bool
+		wp.In() <- func() { done = true }
+		wp.SetWorkerN(0)
+		wp.Close()
+		synctest.Wait()
+		runningInParallel := done
+		close(release)
+		wp.Wait()
+
+		require.False(t, runningInParallel)
+		require.True(t, done)
+	})
+}
+
 func TestWorkerPool_CloseAndWaitWithoutTasks(t *testing.T) {
 	t.Run("unused pool", func(t *testing.T) {
 		var wp workerpool.WorkerPool
