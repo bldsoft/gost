@@ -1,6 +1,7 @@
 package mongo
 
 import (
+	"reflect"
 	"testing"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
@@ -69,10 +70,8 @@ func TestParseQueryOptions(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			got := ParseQueryOptions(tt.args().q)
-			for k, v := range tt.want {
-				if got[k] != v {
-					t.Errorf("ParseQueryOptions() = %v, want %v", got, tt.want)
-				}
+			if !reflect.DeepEqual(got, tt.want) {
+				t.Errorf("ParseQueryOptions() = %v, want %v", got, tt.want)
 			}
 		})
 	}

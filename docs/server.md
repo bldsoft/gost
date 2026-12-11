@@ -79,7 +79,7 @@ Embed `controller.BaseController` (import gost's `controller` package under an a
 
 | Helper | Use |
 |---|---|
-| `c.GetObjectFromBody(w, r, &obj) bool` | Decode JSON body; writes 400 and returns false on error |
+| `c.GetObjectFromBody(w, r, &obj) bool` | Decode a JSON body. On failure, returns false and writes 413 for a body over the limit or 400 for a read or JSON error. |
 | `c.ResponseJson(w, r, v)` | Marshal `v`, set `Content-Type: application/json` |
 | `c.ResponseError(w, msg, code)` | `http.Error`; for 5xx also attaches the message to the exported request log |
 | `c.ResponseOK(w)` | Write `OK` |
@@ -89,6 +89,9 @@ Embed `controller.BaseController` (import gost's `controller` package under an a
 | `utils.FromRequest[F](r)` | Decode the whole query string into a struct with gorilla/schema |
 | `controller.QueryOptionFromRequest[F](r, archived)` | Build `repository.QueryOptions` with a typed filter and `?fields=` |
 | `chi.URLParam(r, "id")` | Path parameters |
+
+`GetObjectFromBody` limits both known-length and chunked bodies to 200 MiB by default.
+Set `BaseController.MaxBodyBytes` to a positive number of bytes to override the limit.
 
 Map errors to status codes in one place per controller:
 

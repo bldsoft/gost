@@ -178,7 +178,9 @@ func TestRingBuf(t *testing.T) {
 					require.Equal(t, a.expectedLen == tt.args.capacity, ringBuf.Full())
 				case pull:
 					for _, exp := range a.expectedRead {
-						act, _ := ringBuf.Pull()
+						wantOK := !ringBuf.Empty()
+						act, ok := ringBuf.Pull()
+						require.Equal(t, wantOK, ok, "Pull success flag")
 						require.Equal(t, exp, act)
 					}
 

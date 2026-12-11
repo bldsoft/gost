@@ -20,7 +20,11 @@ func TestNoteService_Create(t *testing.T) {
 	t.Run("trims the title and inserts", func(t *testing.T) {
 		repo := mocks.NewNoteRepository(t)
 		note := &entity.Note{Title: "  hello  "}
-		repo.EXPECT().Insert(mock.Anything, note).Return(nil)
+		repo.EXPECT().Insert(mock.Anything, note).
+			Run(func(_ context.Context, inserted *entity.Note) {
+				require.Equal(t, "hello", inserted.Title)
+			}).
+			Return(nil)
 
 		require.NoError(t, service.NewNoteService(repo).Create(context.Background(), note))
 		require.Equal(t, "hello", note.Title)
