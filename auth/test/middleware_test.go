@@ -17,16 +17,12 @@ import (
 
 func TestAuthMiddleware(t *testing.T) {
 	reg := &auth.User{
-		Creds: auth.Creds{
-			UserLogin:      "user",
-			EntityPassword: auth.EntityPassword{UserPassword: "password"},
-		},
+		UserLogin:    "user",
+		UserPassword: "password",
 	}
 	changePassReg := &auth.User{
-		Creds: auth.Creds{
-			UserLogin:      "user",
-			EntityPassword: auth.EntityPassword{UserPassword: "password", ChangePassword: true},
-		},
+		UserLogin:    "user",
+		UserPassword: "password", ChangePassword: true,
 	}
 	testCases := []struct {
 		name         string
