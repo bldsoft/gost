@@ -1,8 +1,6 @@
 package mongo
 
 import (
-	mm "github.com/golang-migrate/migrate/v4/database/mongodb"
-
 	"github.com/bldsoft/gost/config"
 )
 
@@ -16,7 +14,7 @@ type Config struct {
 func (c *Config) SetDefaults() {
 	c.Server = "mongodb://localhost:27017"
 	c.DbName = "test"
-	c.MigrationCollection = mm.DefaultMigrationsCollection
+	c.MigrationCollection = defaultMigrationsCollection
 }
 
 // Validate ...

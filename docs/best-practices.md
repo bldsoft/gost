@@ -58,5 +58,5 @@ code; the "do" is what the example service implements.
 | `Delete` soft-deletes unless `QueryOptions{Archived:false}` | Decide explicitly which you want; reads hide archived rows by default |
 | `inhouse.Config` ships a default `SECRET_KEY` | Override `DISCOVERY_INHOUSE_SECRET_KEY` in every environment |
 | `cache/v2/aerospike.Config` is not an `IConfig` | Apply its defaults yourself |
-| `mongo/mock` is stale gomock | Use `mongo/mocks` or your own interface mocks |
+| `mongo/mocks` is generated | Use it, or mock your own interface; do not hand-edit it |
 | `GetAsyncRunners` is collected after `BuildRoutes` | Pre-traffic work goes in `Initialize()` |

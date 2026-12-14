@@ -144,8 +144,7 @@ argument of most methods.
 
 ### Mocks
 
-`mongo/mocks` contains mockery mocks of `mongo.Repository` and friends. `mongo/mock` is an old
-gomock file that no longer matches the interface; do not use it. Services normally mock their
+`mongo/mocks` contains mockery mocks of `mongo.Repository` and friends. Services normally mock their
 own narrow repository interface instead (see [Testing](testing.md)).
 
 ### Transactions
