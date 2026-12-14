@@ -1,6 +1,6 @@
 module github.com/bldsoft/gost
 
-go 1.27.4
+go 1.27.5
 
 require (
 	github.com/ClickHouse/clickhouse-go/v2 v2.52.0
@@ -40,9 +40,9 @@ require (
 	github.com/testcontainers/testcontainers-go/modules/mongodb v0.45.0
 	github.com/vektra/mockery/v3 v3.9.2
 	go.mongodb.org/mongo-driver v1.17.10
-	go.mongodb.org/mongo-driver/v2 v2.10.1
-	golang.org/x/crypto v0.60.0
-	golang.org/x/exp v0.0.0-20261206190424-7640f1e0f9bf
+	go.mongodb.org/mongo-driver/v2 v2.11.0
+	golang.org/x/crypto v0.61.0
+	golang.org/x/exp v0.0.0-20261211212107-2c960c75c82f
 	golang.org/x/sync v0.25.0
 	gopkg.in/natefinch/lumberjack.v2 v2.2.1
 )
@@ -169,12 +169,12 @@ require (
 	go.opentelemetry.io/otel/metric v1.47.0 // indirect
 	go.opentelemetry.io/otel/trace v1.47.0 // indirect
 	go.yaml.in/yaml/v3 v3.0.6 // indirect
-	golang.org/x/mod v0.43.0 // indirect
-	golang.org/x/net v0.63.0 // indirect
-	golang.org/x/sys v0.50.0 // indirect
-	golang.org/x/term v0.48.0 // indirect
-	golang.org/x/text v0.44.0 // indirect
-	golang.org/x/tools v0.53.1-0.20261126161324-9b1bd87ef490 // indirect
+	golang.org/x/mod v0.44.0 // indirect
+	golang.org/x/net v0.65.0 // indirect
+	golang.org/x/sys v0.51.0 // indirect
+	golang.org/x/term v0.49.0 // indirect
+	golang.org/x/text v0.45.0 // indirect
+	golang.org/x/tools v0.54.0 // indirect
 	gopkg.in/yaml.v2 v2.4.0 // indirect
 	gopkg.in/yaml.v3 v3.0.1 // indirect
 )
