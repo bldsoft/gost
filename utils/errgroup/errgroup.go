@@ -14,10 +14,31 @@ type Group struct {
 	err error
 	mut sync.Mutex
 	pnc atomic.Pointer[panicWrapper]
+	sem chan struct{}
+}
+
+func (g *Group) SetLimit(n int) {
+	if n < 0 {
+		g.sem = nil
+
+		return
+	}
+	if len(g.sem) != 0 {
+		panic("errgroup: modify limit while goroutines in the group are still active")
+	}
+	g.sem = make(chan struct{}, n)
 }
 
 func (g *Group) Go(f func() error) {
+	if g.sem != nil {
+		g.sem <- struct{}{}
+	}
 	g.wg.Go(func() {
+		defer func() {
+			if g.sem != nil {
+				<-g.sem
+			}
+		}()
 		defer g.recover()
 
 		if _err := f(); _err != nil {
