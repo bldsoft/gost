@@ -116,6 +116,60 @@ func TestQueueClose(t *testing.T) {
 	})
 }
 
+func TestQueueCloseWakesAllConsumersAfterDrain(t *testing.T) {
+	tests := []struct {
+		name       string
+		pending    bool
+		remove     bool
+		deliveries []int
+	}{
+		{name: "empty"},
+		{name: "last item delivered", pending: true, deliveries: []int{1}},
+		{name: "last item removed", pending: true, remove: true},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				queue := New[int]()
+				ctx, cancel := context.WithCancel(context.Background())
+				defer cancel()
+
+				const consumers = 3
+				exits := make(chan []int, consumers)
+				for range consumers {
+					go func() { exits <- slices.Collect(queue.SyncSeq(ctx)) }()
+				}
+				synctest.Wait()
+
+				if test.pending {
+					queue.Push(1, time.Now().Add(time.Second))
+					synctest.Wait()
+				}
+
+				queue.Close()
+				synctest.Wait()
+				if test.pending {
+					require.Empty(t, exits)
+					if test.remove {
+						require.True(t, queue.RemoveFirstFunc(func(value int) bool { return value == 1 }))
+					} else {
+						time.Sleep(time.Second)
+					}
+					synctest.Wait()
+				}
+
+				require.Len(t, exits, consumers)
+				var deliveries []int
+				for range consumers {
+					deliveries = append(deliveries, (<-exits)...)
+				}
+				require.Equal(t, test.deliveries, deliveries)
+			})
+		})
+	}
+}
+
 func TestQueueContextDone(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		queue := New[int]()
