@@ -1,6 +1,7 @@
 package cache_test
 
 import (
+	"errors"
 	"testing"
 	"time"
 
@@ -32,12 +33,14 @@ func Test_SetFor(t *testing.T) {
 
 			assert.Eventually(t, func() bool {
 				value, err := tt.Rep.Get(key)
+
 				return err == nil && string(value) == string(data)
 			}, time.Second, 10*time.Millisecond)
 
 			assert.Eventually(t, func() bool {
 				_, err := tt.Rep.Get(key)
-				return err == cache.ErrCacheMiss
+
+				return errors.Is(err, cache.ErrCacheMiss)
 			}, 5*time.Second, 10*time.Millisecond)
 		})
 	}
