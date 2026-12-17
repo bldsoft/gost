@@ -175,6 +175,12 @@ Setting `TLS_CERTIFICATE_PATH` and `TLS_KEY_PATH` adds an HTTPS listener on
 `TLS_SERVICE_BIND_ADDRESS` (default `<host>:3443`). `READ_TIMEOUT_MS` and `WRITE_TIMEOUT_MS` map
 to `http.Server` timeouts; `0` disables them.
 
+`ENABLE_H2C=true` opts the main plaintext listener into cleartext HTTP/2. It also keeps HTTP/1
+enabled on that port, so existing clients continue to work. TLS listeners continue to negotiate
+protocols through TLS as usual. The default is `false`.
+
+The [notes configuration reference](../examples/notes/config.md) lists the setting.
+
 ## Known quirks
 
 These are properties of the current `server` package. Design around them; do not work around

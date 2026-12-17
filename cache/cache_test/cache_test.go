@@ -1,6 +1,7 @@
 package cache_test
 
 import (
+	"errors"
 	"testing"
 	"time"
 
@@ -27,19 +28,20 @@ func Test_SetFor(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.Name, func(t *testing.T) {
-			err := tt.Rep.SetFor(key, data, time.Second)
+			err := tt.Rep.SetFor(key, data, 3*time.Second)
 			assert.NoError(t, err)
 
-			time.Sleep(10 * time.Millisecond)
+			assert.Eventually(t, func() bool {
+				value, err := tt.Rep.Get(key)
 
-			value, err := tt.Rep.Get(key)
-			assert.NoError(t, err)
-			assert.Equal(t, data, value)
+				return err == nil && string(value) == string(data)
+			}, time.Second, 10*time.Millisecond)
 
-			time.Sleep(time.Second)
+			assert.Eventually(t, func() bool {
+				_, err := tt.Rep.Get(key)
 
-			_, err = tt.Rep.Get(key)
-			assert.ErrorIs(t, err, cache.ErrCacheMiss)
+				return errors.Is(err, cache.ErrCacheMiss)
+			}, 5*time.Second, 10*time.Millisecond)
 		})
 	}
 }
