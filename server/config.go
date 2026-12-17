@@ -27,6 +27,7 @@ type Config struct {
 	TLS            TLSConfig `mapstructure:"TLS"`
 	ReadTimeoutMs  int       `mapstructure:"READ_TIMEOUT_MS" description:"Maximum duration for reading the entire request, including the body (in milliseconds)"`
 	WriteTimeoutMs int       `mapstructure:"WRITE_TIMEOUT_MS" description:"Maximum duration before timing out writes of the response (in milliseconds)"`
+	EnableH2C      bool      `mapstructure:"ENABLE_H2C" description:"Enable cleartext HTTP/2 on the main HTTP listener"`
 }
 
 type TLSConfig struct {

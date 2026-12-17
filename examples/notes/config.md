@@ -12,6 +12,7 @@
 |TLS_KEY_PATH||Path to TLS key file|
 |READ_TIMEOUT_MS|0|Maximum duration for reading the entire request, including the body (in milliseconds)|
 |WRITE_TIMEOUT_MS|0|Maximum duration before timing out writes of the response (in milliseconds)|
+|ENABLE_H2C|false|Enable cleartext HTTP/2 on the main HTTP listener|
 |LOG_LEVEL|info|Log level|
 |LOG_COLOR_ENABLED|true|Enable the colorized output|
 |DATABASE_SERVER|mongodb://localhost:27017|MongoDB connection string|
