@@ -52,7 +52,7 @@ func (h *cacheWatcher[T, U]) OnEvent(upd repository.Event[T, U]) {
 				log.Logger.DebugWithFields(log.Fields{"err": err, "cache key": h.cacheKey(upd.Entity.StringID())}, "failed to evict archived entity from cache")
 			}
 		} else if err := h.CacheSet(upd.Entity); err != nil {
-			log.Logger.ErrorWithFields(log.Fields{"err": err, "entity": upd.Entity}, "failed to update cache value")
+			log.Logger.ErrorWithFields(log.Fields{"err": err, "operation": upd.Type}, "failed to update cache value")
 		}
 	case repository.EventTypeDelete:
 		if err := h.CacheDelete(upd.Entity.StringID()); err != nil {
