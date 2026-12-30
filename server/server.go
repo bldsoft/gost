@@ -70,6 +70,13 @@ func NewServer(config Config, microservices ...IMicroservice) *Server {
 		runnerManager:     NewAsyncJobManager(),
 		config:            config,
 	}
+	if config.EnableH2C {
+		protocols := new(http.Protocols)
+		protocols.SetHTTP1(true)
+		protocols.SetHTTP2(true)
+		protocols.SetUnencryptedHTTP2(true)
+		srv.srv.Protocols = protocols
+	}
 	middleware.DefaultLogger = DefaultLogger
 
 	return &srv

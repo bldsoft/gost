@@ -2,6 +2,7 @@ package feature
 
 import (
 	"strconv"
+	"sync"
 	"time"
 
 	"github.com/bldsoft/gost/utils"
@@ -30,15 +31,18 @@ type IFeature interface {
 }
 
 type featureConfig struct {
+	mu       sync.RWMutex
 	features map[IdType]IFeature
 }
 
 // Features contain all the features and provide access to them by ID
-var Features = featureConfig{make(map[IdType]IFeature)}
+var Features = featureConfig{features: make(map[IdType]IFeature)}
 
 // Get returns Feature by id
 func (fc *featureConfig) Get(featureID IdType) IFeature {
+	fc.mu.RLock()
 	feature, ok := fc.features[featureID]
+	fc.mu.RUnlock()
 	if !ok {
 		return nil
 	}
@@ -50,7 +54,9 @@ func (fc *featureConfig) Get(featureID IdType) IFeature {
 // For basic types you can use NewFeature function.
 func NewCustomFeature[T comparable](id IdType, value T, parse func(string) (T, error)) *Feature[T] {
 	feature := &Feature[T]{ID: id, value: value, parse: parse}
+	Features.mu.Lock()
 	Features.features[id] = feature
+	Features.mu.Unlock()
 
 	return feature
 }

@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -146,6 +147,49 @@ func TestServer_EmptyInternalAddressKeepsProbesOnMainListener(t *testing.T) {
 	require.Nil(t, srv.internalSrv)
 	require.Equal(t, http.StatusOK, get(main, "/probes/healthy").Code)
 	eventuallyStatus(t, main, "/probes/ready", http.StatusOK)
+}
+
+func TestServer_EnableH2CLeavesHTTP1AvailableOnListener(t *testing.T) {
+	cfg := Config{ServiceName: "test", EnableH2C: true}
+	srv := NewServer(cfg)
+	srv.srv.Handler = http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte("ok"))
+	})
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	require.NoError(t, err)
+	done := make(chan error, 1)
+	go func() { done <- srv.srv.Serve(listener) }()
+	t.Cleanup(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+		defer cancel()
+		require.NoError(t, srv.srv.Shutdown(ctx))
+		require.ErrorIs(t, <-done, http.ErrServerClosed)
+	})
+
+	resp, err := http.Get("http://" + listener.Addr().String())
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, resp.Body.Close()) })
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	require.Equal(t, "HTTP/1.1", resp.Proto)
+	body, err := io.ReadAll(resp.Body)
+	require.NoError(t, err)
+	require.Equal(t, "ok", string(body))
+	require.True(t, srv.srv.Protocols.HTTP1())
+	require.True(t, srv.srv.Protocols.HTTP2())
+	require.True(t, srv.srv.Protocols.UnencryptedHTTP2())
+	h2Protocols := new(http.Protocols)
+	h2Protocols.SetHTTP2(true)
+	h2Protocols.SetUnencryptedHTTP2(true)
+	client := &http.Client{Transport: &http.Transport{Protocols: h2Protocols}}
+	t.Cleanup(func() { client.Transport.(*http.Transport).CloseIdleConnections() })
+	h2Resp, err := client.Get("http://" + listener.Addr().String())
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, h2Resp.Body.Close()) })
+	require.Equal(t, http.StatusOK, h2Resp.StatusCode)
+	require.Equal(t, "HTTP/2.0", h2Resp.Proto)
+	h2Body, err := io.ReadAll(h2Resp.Body)
+	require.NoError(t, err)
+	require.Equal(t, "ok", string(h2Body))
 }
 
 func TestServer_WithHealthProbesRejectsSeveralInternalServers(t *testing.T) {

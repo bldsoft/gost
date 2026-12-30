@@ -1,7 +1,10 @@
 package feature_test
 
 import (
+	"encoding/json"
 	"fmt"
+	"sync"
+	"testing"
 	"time"
 
 	"github.com/bldsoft/gost/config/feature"
@@ -23,6 +26,95 @@ func ExampleNewCustomFeature() {
 	// White
 	// Red
 	// White
+}
+
+func TestFeatureConcurrentReadsAndUpdates(t *testing.T) {
+	f := feature.NewFeature(9001, 0)
+	f.SetValidator(func(int) error {
+		_ = f.Get()
+
+		return nil
+	})
+	var wg sync.WaitGroup
+	for i := 0; i < 4; i++ {
+		wg.Add(1)
+		go func(i int) {
+			defer wg.Done()
+			for j := 0; j < 20; j++ {
+				if i%2 == 0 {
+					if err := f.Set(j); err != nil {
+						t.Errorf("set feature: %v", err)
+					}
+					f.SetValidator(func(int) error { return nil })
+					f.AddOnChangeHandler(func(int) {})
+				} else {
+					_ = f.Get()
+					_ = f.String()
+					if _, err := json.Marshal(f); err != nil {
+						t.Errorf("marshal feature: %v", err)
+					}
+					if err := f.Validate("3"); err != nil {
+						t.Errorf("validate feature: %v", err)
+					}
+				}
+			}
+		}(i)
+	}
+	wg.Wait()
+}
+
+func TestFeatureCallbacksCanReenterAndRejectedValueIsNotPublished(t *testing.T) {
+	f := feature.NewFeature(9002, 0).SetValidator(func(value int) error {
+		if value < 0 {
+			return fmt.Errorf("negative value")
+		}
+
+		return nil
+	})
+	f.AddOnChangeHandler(func(value int) {
+		if value == 1 {
+			if got := f.Get(); got != 1 {
+				t.Errorf("handler observed value %d, want 1", got)
+			}
+			if err := f.Set(2); err != nil {
+				t.Errorf("reentrant Set: %v", err)
+			}
+		}
+	})
+
+	if err := f.Set(-1); err == nil {
+		t.Fatal("Set(-1) succeeded, want validation error")
+	}
+	if got := f.Get(); got != 0 {
+		t.Fatalf("rejected value published: got %d, want 0", got)
+	}
+	if err := f.Set(1); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.Get(); got != 2 {
+		t.Fatalf("reentrant Set left value %d, want 2", got)
+	}
+}
+
+func TestRegistryConcurrentRegistrationAndAccess(t *testing.T) {
+	var wg sync.WaitGroup
+	for i := 0; i < 4; i++ {
+		wg.Add(1)
+		go func(worker int) {
+			defer wg.Done()
+			for j := 0; j < 10; j++ {
+				id := 9100 + worker*10 + j
+				registered := feature.NewFeature(id, j)
+				if registered.GetID() != id {
+					t.Errorf("registered feature ID = %d, want %d", registered.GetID(), id)
+				}
+				if got := feature.Features.Get(id); got == nil {
+					t.Errorf("registry did not return feature %d", id)
+				}
+			}
+		}(i)
+	}
+	wg.Wait()
 }
 
 func ExampleNewFeature() {

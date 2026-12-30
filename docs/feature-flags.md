@@ -39,6 +39,8 @@ Rules learned the hard way:
 - **IDs are stable integers.** They are the primary key in the database. Never reuse a removed
   ID; leave a comment or a tombstone constant so nobody does.
 - Validators run before the value changes; on-change handlers run after. Keep handlers quick.
+- Concurrent reads, updates and registration are synchronized. Validators and handlers run outside
+  the lock and may call `Get` or `Set`. Concurrent updates can invoke handlers concurrently.
 - Read with `f.BatchSize.Get()`; set programmatically with `Set(v)` or `SetFromString(s)`.
 - `feature.NewCustomFeature(id, value, parse)` accepts any comparable type with your own parser,
   useful to keep old serialized forms readable.
