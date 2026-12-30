@@ -6,6 +6,7 @@ import (
 	"encoding/gob"
 	"errors"
 	"fmt"
+	"sync"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
 
@@ -15,8 +16,10 @@ import (
 )
 
 type cacheWatcher[T any, U repository.IEntityIDPtr[T]] struct {
-	cache cache.ILocalCacheRepository
-	opt   CachedRepositoryOptions
+	cache      cache.ILocalCacheRepository
+	opt        CachedRepositoryOptions
+	mu         sync.Mutex
+	generation uint64
 }
 
 func newCacheWatcher[T any, U repository.IEntityIDPtr[T]](cache cache.ILocalCacheRepository, opt CachedRepositoryOptions) *cacheWatcher[T, U] {
@@ -30,11 +33,12 @@ func (h *cacheWatcher[T, U]) WarmUp(ctx context.Context, rep repository.Reposito
 	if !h.opt.WarmUp {
 		return nil
 	}
+	generation := h.generationSnapshot()
 	entities, err := rep.GetAll(ctx)
 	if err != nil {
 		return err
 	}
-	err = h.CacheSet(entities...)
+	err = h.cacheSetIfCurrent(generation, entities...)
 	if err != nil {
 		return fmt.Errorf("failed to cache entities: %w", err)
 	}
@@ -52,7 +56,7 @@ func (h *cacheWatcher[T, U]) OnEvent(upd repository.Event[T, U]) {
 				log.Logger.DebugWithFields(log.Fields{"err": err, "cache key": h.cacheKey(upd.Entity.StringID())}, "failed to evict archived entity from cache")
 			}
 		} else if err := h.CacheSet(upd.Entity); err != nil {
-			log.Logger.ErrorWithFields(log.Fields{"err": err, "entity": upd.Entity}, "failed to update cache value")
+			log.Logger.ErrorWithFields(log.Fields{"err": err, "operation": upd.Type}, "failed to update cache value")
 		}
 	case repository.EventTypeDelete:
 		if err := h.CacheDelete(upd.Entity.StringID()); err != nil {
@@ -61,7 +65,7 @@ func (h *cacheWatcher[T, U]) OnEvent(upd repository.Event[T, U]) {
 	}
 }
 
-func (h cacheWatcher[T, U]) cacheMarshal(e U) ([]byte, error) {
+func (h *cacheWatcher[T, U]) cacheMarshal(e U) ([]byte, error) {
 	if marshal := h.opt.Marshal; marshal != nil {
 		return marshal(e)
 	}
@@ -74,7 +78,7 @@ func (h cacheWatcher[T, U]) cacheMarshal(e U) ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
-func (h cacheWatcher[T, U]) cacheUnmarshal(data []byte) (U, error) {
+func (h *cacheWatcher[T, U]) cacheUnmarshal(data []byte) (U, error) {
 	var e T
 	var err error
 	if unmarshal := h.opt.Unmarshal; unmarshal != nil {
@@ -90,35 +94,70 @@ func (h cacheWatcher[T, U]) cacheUnmarshal(data []byte) (U, error) {
 	return &e, nil
 }
 
-func (h cacheWatcher[T, U]) cacheKey(id string) string {
+func (h *cacheWatcher[T, U]) cacheKey(id string) string {
 	return fmt.Sprintf("%s:%s", h.opt.CacheKeyPrefix, id)
 }
 
-func (h cacheWatcher[T, U]) CacheSet(entities ...U) error {
+func (h *cacheWatcher[T, U]) CacheSet(entity U) error {
+	_, err := h.cacheSetOne(entity, nil)
+
+	return err
+}
+
+func (h *cacheWatcher[T, U]) generationSnapshot() uint64 {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+
+	return h.generation
+}
+
+func (h *cacheWatcher[T, U]) cacheSetIfCurrent(generation uint64, entities ...U) error {
 	for _, e := range entities {
-		if e == nil {
-			continue
-		}
-		if withArchived, ok := any(e).(IEntityArchived); ok && withArchived.IsArchived() {
-			continue
-		}
-		data, err := h.cacheMarshal(e)
+		current, err := h.cacheSetOne(e, &generation)
 		if err != nil {
 			return err
 		}
-		if err = h.cache.Set(h.cacheKey(e.StringID()), data); err != nil {
-			return err
+		if !current {
+			return nil
 		}
 	}
 
 	return nil
 }
 
-func (h cacheWatcher[T, U]) CacheDelete(id string) error {
+func (h *cacheWatcher[T, U]) cacheSetOne(e U, expectedGeneration *uint64) (bool, error) {
+	if e == nil {
+		return true, nil
+	}
+	if withArchived, ok := any(e).(IEntityArchived); ok && withArchived.IsArchived() {
+		return true, nil
+	}
+	data, err := h.cacheMarshal(e)
+	if err != nil {
+		return false, err
+	}
+
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if expectedGeneration != nil && h.generation != *expectedGeneration {
+		return false, nil
+	}
+	if expectedGeneration == nil {
+		h.generation++
+	}
+
+	return true, h.cache.Set(h.cacheKey(e.StringID()), data)
+}
+
+func (h *cacheWatcher[T, U]) CacheDelete(id string) error {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.generation++
+
 	return h.cache.Delete(h.cacheKey(id))
 }
 
-func (h cacheWatcher[T, U]) CacheGet(id string) (U, error) {
+func (h *cacheWatcher[T, U]) CacheGet(id string) (U, error) {
 	data, err := h.cache.Get(h.cacheKey(id))
 	if err != nil {
 		return nil, err
@@ -187,12 +226,13 @@ func (r *CachedRepository[T, U]) FindByID(ctx context.Context, id any, options .
 		return e, nil
 	}
 
+	generation := r.cache.generationSnapshot()
 	res, err := r.Repository.FindByID(ctx, id, options...)
 	if err != nil {
 		return nil, err
 	}
 
-	if err = r.cache.CacheSet(res); err != nil {
+	if err = r.cache.cacheSetIfCurrent(generation, res); err != nil {
 		log.FromContext(ctx).ErrorWithFields(log.Fields{"err": err}, "CachedRepository: failed to cache entity")
 	}
 
@@ -206,12 +246,13 @@ func (r *CachedRepository[T, U]) FindByStringIDs(ctx context.Context, ids []stri
 		return cachedRes, nil
 	}
 
+	generation := r.cache.generationSnapshot()
 	res, err := r.Repository.FindByStringIDs(ctx, ids, preserveOrder, options...)
 	if err != nil {
 		return nil, err
 	}
 
-	if err = r.cache.CacheSet(res...); err != nil {
+	if err = r.cache.cacheSetIfCurrent(generation, res...); err != nil {
 		log.FromContext(ctx).ErrorWithFields(log.Fields{"err": err}, "CachedRepository: failed to cache entity")
 	}
 
@@ -225,12 +266,13 @@ func (r *CachedRepository[T, U]) FindByIDs(ctx context.Context, ids []any, prese
 		return cachedRes, nil
 	}
 
+	generation := r.cache.generationSnapshot()
 	res, err := r.Repository.FindByIDs(ctx, ids, preserveOrder, options...)
 	if err != nil {
 		return nil, err
 	}
 
-	if err = r.cache.CacheSet(res...); err != nil {
+	if err = r.cache.cacheSetIfCurrent(generation, res...); err != nil {
 		log.FromContext(ctx).ErrorWithFields(log.Fields{"err": err}, "CachedRepository: failed to cache entity")
 	}
 
@@ -243,5 +285,12 @@ func (r *CachedRepository[T, U]) Delete(ctx context.Context, id any, options ...
 		log.Logger.DebugWithFields(log.Fields{"err": err, "cache key": id}, "failed to delete cache value")
 	}
 
-	return r.Repository.Delete(ctx, id, options...)
+	if err := r.Repository.Delete(ctx, id, options...); err != nil {
+		return err
+	}
+	if err := r.cache.CacheDelete(strID); err != nil {
+		log.Logger.DebugWithFields(log.Fields{"err": err, "cache key": id}, "failed to delete cache value")
+	}
+
+	return nil
 }

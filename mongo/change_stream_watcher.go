@@ -101,10 +101,10 @@ func (w *changeStreamWatcher) changeStreamWatch(ctx context.Context, collection 
 		operationType := changeStream.Current.Lookup("operationType").StringValue()
 		fullDocument, ok := w.changeEventDocument(changeStream.Current, operationType)
 		if !ok {
-			log.FromContext(ctx).Debugf("Change stream watcher skipped %s event without document: %s", operationType, changeStream.Current)
+			log.FromContext(ctx).Debugf("Change stream watcher skipped %s event without document", operationType)
 		} else if opType := w.getOpType(fullDocument, operationType); opType != None {
 			handler(fullDocument, opType)
-			log.FromContext(ctx).Debugf("Change stream watcher detected changes: %s %s", opType, fullDocument)
+			log.FromContext(ctx).Debugf("Change stream watcher detected changes: %s", opType)
 		}
 
 		w.resumeToken = changeStream.ResumeToken()

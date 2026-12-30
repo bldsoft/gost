@@ -98,7 +98,7 @@ func (w *reserveWatcher) watchCollection(collection *mongo.Collection, handler W
 		}
 		if opType := w.getOpType(item); opType != None {
 			handler(item, opType)
-			log.Debugf("Reserve watcher detected changes: %s %s", opType, item)
+			log.DebugWithFields(log.Fields{"collection": collection.Name(), "operation": opType}, "Reserve watcher detected changes")
 		}
 	}
 }
